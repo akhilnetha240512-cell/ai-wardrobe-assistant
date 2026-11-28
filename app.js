@@ -6,7 +6,7 @@ import {
   getFirestore, doc, setDoc, getDoc, getDocs, collection, query, orderBy, deleteDoc 
 } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js";
 
-// Exact Firebase Project credentials
+// Exact Firebase Project configuration
 const firebaseConfig = {
   apiKey: "AIzaSyDfMWN_oPLW0YBj9h9XZ0Jq79h_dL88WcY",
   authDomain: "ai-wardrobe-assistant-16bd6.firebaseapp.com",
@@ -26,7 +26,7 @@ try {
   console.warn("Firebase initialized in fallback mode:", err);
 }
 
-// Collections and Taxonomy
+// Fashion Categories Taxonomy
 const FASHION_CATEGORIES = {
   women: [
     "All", "Tops", "T-shirts", "Shirts", "Jeans", "Trousers", "Leggings", "Shorts", 
@@ -46,7 +46,7 @@ const COLOR_PALETTE = [
   "Olive Green", "Grey", "Yellow", "Pink", "Brown", "Cream", "Gold", "Orange", "Purple"
 ];
 
-// Color Theory Rules for Matching
+// Color Theory Rules (Complementary & Harmonious Pairings)
 const COLOR_MATCHES = {
   "Black": ["White", "Grey", "Red", "Beige", "Light Blue", "Navy Blue", "Maroon", "Pink"],
   "White": ["Navy Blue", "Black", "Olive Green", "Beige", "Maroon", "Denim", "Pink", "Gold"],
@@ -66,7 +66,7 @@ const COLOR_MATCHES = {
   "Purple": ["White", "Grey", "Black", "Beige"]
 };
 
-// Global App State
+// Global Application State
 let currentUser = null;
 let isGuestMode = false;
 let currentCollection = localStorage.getItem("app_collection") || "women";
@@ -82,7 +82,7 @@ let activeDayPart = "Afternoon";
 let capturedScanBase64 = null;
 let selectedCategoryFilter = "All";
 
-// --- NAVIGATION & ROUTING ---
+// --- STARTUP & ROUTING ---
 window.navigateTo = function(viewId, btnElement = null) {
   document.querySelectorAll(".app-view").forEach(v => v.classList.remove("active"));
   document.querySelectorAll(".drawer-link").forEach(l => l.classList.remove("active"));
@@ -94,15 +94,17 @@ window.navigateTo = function(viewId, btnElement = null) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // Update Drawer active state
   const drawerBtn = document.querySelector(`.drawer-link[data-view="${viewId}"]`);
   if (drawerBtn) drawerBtn.classList.add("active");
 
+  // Update Bottom Nav active state
   const bottomBtn = document.querySelector(`.bottom-nav .nav-item[data-view="${viewId}"]`);
   if (bottomBtn) bottomBtn.classList.add("active");
 
   window.toggleDrawer(false);
 
-  // View-specific data rendering
+  // Trigger contextual view refreshes
   if (viewId === "view-dashboard") renderDashboardStats();
   if (viewId === "view-wardrobe") renderWardrobeGrid();
   if (viewId === "view-favourites") renderFavourites();
@@ -129,12 +131,11 @@ window.toggleDrawer = function(open) {
 window.enableGuestMode = function() {
   isGuestMode = true;
   document.getElementById("auth-modal").classList.remove("active");
-  const splash = document.getElementById("splash-screen");
-  if (splash) splash.style.display = "none";
+  document.getElementById("splash-screen").style.display = "none";
 
   document.getElementById("drawer-user-tier").innerText = "Guest Mode";
   document.getElementById("drawer-user-name").innerText = "Guest User";
-  document.getElementById("drawer-user-email").innerText = "Local Storage Mode";
+  document.getElementById("drawer-user-email").innerText = "Local Offline Storage";
   document.getElementById("header-avatar").innerText = "G";
   document.getElementById("dashboard-user-name").innerText = "Guest Stylist";
 
@@ -155,7 +156,7 @@ window.handleGoogleLogin = async function() {
       await loadAllUserData();
     }
   } catch (err) {
-    alert("Google Sign-In note: " + err.message + "\n\nTip: You can use 'Enter Guest Demo Mode' to access all features immediately!");
+    alert("Google Sign-In note: " + err.message + "\n\nTip: You can use 'Enter Guest Demo Mode' right now to access all features immediately!");
   }
 };
 
@@ -168,7 +169,7 @@ window.handleSignOut = async function() {
   document.getElementById("auth-modal").classList.add("active");
 };
 
-// --- DATA ACCESS LAYER ---
+// --- DATA PERSISTENCE LAYER ---
 async function loadAllUserData() {
   if (isGuestMode || !currentUser || !db) {
     wardrobeItems = JSON.parse(localStorage.getItem("demo_wardrobe") || "[]");
@@ -194,7 +195,7 @@ async function loadAllUserData() {
       const nSnap = await getDocs(collection(db, "users", currentUser.uid, "notifications"));
       notifications = nSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     } catch(err) {
-      console.warn("Cloud load fallback to local storage:", err);
+      console.warn("Cloud load fallback to local store:", err);
       wardrobeItems = JSON.parse(localStorage.getItem("demo_wardrobe") || "[]");
       favouriteOutfits = JSON.parse(localStorage.getItem("demo_favs") || "[]");
       outfitHistory = JSON.parse(localStorage.getItem("demo_history") || "[]");
@@ -209,6 +210,7 @@ async function loadAllUserData() {
   initLiveWeather();
   window.navigateTo("view-dashboard");
 }
+window.loadAllUserData = loadAllUserData;
 
 function updateProfileUI() {
   const name = userProfile.name || (currentUser ? currentUser.displayName : "Fashion Enthusiast");
@@ -265,15 +267,15 @@ window.handleProfilePhotoUpload = function(event) {
   reader.readAsDataURL(file);
 };
 
-// --- WARDROBE & AI RECOGNITION ---
+// --- WARDROBE & DUAL AI RECOGNITION ---
 function setupCategorySelectors() {
   const cats = FASHION_CATEGORIES[currentCollection] || FASHION_CATEGORIES.women;
   
+  // Category Pills
   const pillsBox = document.getElementById("category-pills");
   pillsBox.innerHTML = "";
   cats.forEach((cat, idx) => {
     const chip = document.createElement("button");
-    chip.type = "button";
     chip.className = `cat-chip ${idx === 0 ? "active" : ""}`;
     chip.innerText = cat;
     chip.onclick = () => {
@@ -285,6 +287,7 @@ function setupCategorySelectors() {
     pillsBox.appendChild(chip);
   });
 
+  // Category Dropdowns
   const addCat = document.getElementById("add-category");
   const deepCat = document.getElementById("deep-filter-cat");
   addCat.innerHTML = "";
@@ -294,6 +297,7 @@ function setupCategorySelectors() {
     deepCat.innerHTML += `<option value="${c}">${c}</option>`;
   });
 
+  // Populate Color Dropdowns
   const primaryColor = document.getElementById("add-primary-color");
   const secColor = document.getElementById("add-secondary-color");
   const deepColor = document.getElementById("deep-filter-color");
@@ -330,17 +334,4 @@ window.handleGarmentImageSelected = function(e) {
       capturedScanBase64 = canvas.toDataURL("image/jpeg", 0.78);
 
       document.getElementById("scan-preview-img").src = capturedScanBase64;
-      document.getElementById("scan-preview-wrapper").classList.remove("hidden");
-      document.getElementById("scan-picker-prompt").classList.add("hidden");
-
-      runAiVisionRecognition(canvas, capturedScanBase64);
-    };
-    img.src = event.target.result;
-  };
-  reader.readAsDataURL(file);
-};
-
-// Multi-Tier AI Vision Recognition
-async function runAiVisionRecognition(canvas, base64Data) {
-  const banner = document.getElementById("ai-scan-banner");
-  cons
+      document.getElementById("scan-preview-wrappe

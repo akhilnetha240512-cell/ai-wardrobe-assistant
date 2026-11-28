@@ -6,7 +6,7 @@ import {
   getFirestore, doc, setDoc, getDocs, collection, query, orderBy, deleteDoc 
 } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js";
 
-// Existing Firebase Project configuration
+// Firebase Project configuration
 const firebaseConfig = {
   apiKey: "AIzaSyDfMWN_oPLW0YBj9h9XZ0Jq79h_dL88WcY",
   authDomain: "ai-wardrobe-assistant-16bd6.firebaseapp.com",
@@ -21,7 +21,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
 
-// Optional backend proxy URL for centralized Gemini keys (if deployed)
+// Optional backend proxy URL (used if configured)
 const BACKEND_URL = "https://wardrobe-ai-backend.workers.dev";
 
 // Fashion Collections Data
@@ -39,7 +39,7 @@ const FASHION_CATEGORIES = {
   custom: ["All", "Tops", "Bottoms", "Ethnic", "Outerwear", "Footwear", "Accessories"]
 };
 
-// Harmony Color Matching Engine
+// Color Harmony Engine
 const COLOR_MATCHES = {
   "Black": ["White", "Grey", "Red", "Beige", "Light Blue", "Navy Blue", "Maroon", "Pink"],
   "White": ["Navy Blue", "Black", "Olive Green", "Beige", "Maroon", "Denim", "Pink"],
@@ -67,84 +67,108 @@ let wardrobeItems = [];
 let capturedBase64 = null;
 let editingItemId = null;
 let isFormEditedByUser = false;
+let selectedCategoryChip = "All";
 
-// Initialize on Load
-window.addEventListener("DOMContentLoaded", () => {
+// Dismiss splash screen cleanly
+function hideSplash() {
+  const splash = document.getElementById("splash-screen");
+  if (splash) {
+    splash.style.opacity = "0";
+    setTimeout(() => { splash.style.display = "none"; }, 300);
+  }
+}
+
+// Self-Executing Startup: Never waits on missed DOM events
+function startApp() {
+  hideSplash();
   setupCategoryPills();
   initWeather();
   renderWeeklyPlanner();
   bindEventListeners();
+  loadWardrobe(); // Load cached/local items immediately
 
-  onAuthStateChanged(auth, async (user) => {
-    document.getElementById("splash-screen").style.display = "none";
-    if (user) {
-      currentUser = user;
-      isGuestMode = false;
-      document.getElementById("auth-modal").classList.remove("active");
-      document.getElementById("user-display-email").innerText = user.email;
-      document.getElementById("user-display-name").innerText = user.displayName || "Fashion Enthusiast";
-      if (user.photoURL) {
-        const pic = document.getElementById("user-avatar-img");
-        pic.src = user.photoURL;
-        pic.style.display = "block";
-        document.getElementById("user-avatar-initials").style.display = "none";
+  try {
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        currentUser = user;
+        isGuestMode = false;
+        document.getElementById("auth-modal").classList.remove("active");
+        document.getElementById("user-display-email").innerText = user.email || "";
+        document.getElementById("user-display-name").innerText = user.displayName || "Fashion Enthusiast";
+        if (user.photoURL) {
+          const pic = document.getElementById("user-avatar-img");
+          pic.src = user.photoURL;
+          pic.style.display = "block";
+          document.getElementById("user-avatar-initials").style.display = "none";
+        }
+        await loadWardrobe();
+      } else if (!isGuestMode) {
+        document.getElementById("auth-modal").classList.add("active");
       }
-      await loadWardrobe();
-    } else if (!isGuestMode) {
-      document.getElementById("auth-modal").classList.add("active");
-    }
-  });
-});
+    });
+  } catch (err) {
+    console.warn("Auth state observer notice:", err);
+  }
+}
 
-// Event Listeners Binding
+// Execute immediately if DOM is ready, or on event
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", startApp);
+} else {
+  startApp();
+}
+
+// Bind All UI Event Listeners
 function bindEventListeners() {
-  document.getElementById("google-signin-btn").addEventListener("click", handleGoogleLogin);
-  document.getElementById("demo-mode-btn").addEventListener("click", enableGuestMode);
-  document.getElementById("open-upload-btn").addEventListener("click", () => openUploadModal());
-  document.getElementById("close-upload-btn").addEventListener("click", closeUploadModal);
-  document.getElementById("cancel-form-btn").addEventListener("click", closeUploadModal);
+  const get = (id) => document.getElementById(id);
 
-  // File pickers
-  document.getElementById("trigger-cam-btn").addEventListener("click", () => document.getElementById("camera-input").click());
-  document.getElementById("trigger-file-btn").addEventListener("click", () => document.getElementById("gallery-input").click());
-  document.getElementById("repick-cam-btn").addEventListener("click", () => document.getElementById("camera-input").click());
-  document.getElementById("repick-gallery-btn").addEventListener("click", () => document.getElementById("gallery-input").click());
+  if (get("google-signin-btn")) get("google-signin-btn").onclick = handleGoogleLogin;
+  if (get("demo-mode-btn")) get("demo-mode-btn").onclick = enableGuestMode;
+  if (get("open-upload-btn")) get("open-upload-btn").onclick = () => openUploadModal();
+  if (get("close-upload-btn")) get("close-upload-btn").onclick = closeUploadModal;
+  if (get("cancel-form-btn")) get("cancel-form-btn").onclick = closeUploadModal;
 
-  document.getElementById("camera-input").addEventListener("change", handleImageUpload);
-  document.getElementById("gallery-input").addEventListener("change", handleImageUpload);
+  if (get("trigger-cam-btn")) get("trigger-cam-btn").onclick = () => get("camera-input").click();
+  if (get("trigger-file-btn")) get("trigger-file-btn").onclick = () => get("gallery-input").click();
+  if (get("repick-cam-btn")) get("repick-cam-btn").onclick = () => get("camera-input").click();
+  if (get("repick-gallery-btn")) get("repick-gallery-btn").onclick = () => get("gallery-input").click();
 
-  // Track if user manually edits fields (so AI doesn't overwrite without permission)
+  if (get("camera-input")) get("camera-input").onchange = handleImageUpload;
+  if (get("gallery-input")) get("gallery-input").onchange = handleImageUpload;
+
   document.querySelectorAll("#clothing-form input, #clothing-form select").forEach(elem => {
     elem.addEventListener("input", () => { isFormEditedByUser = true; });
   });
 
-  document.getElementById("clothing-form").addEventListener("submit", saveGarment);
-  document.getElementById("generate-outfit-btn").addEventListener("click", generateDailyOutfit);
-  document.getElementById("chat-send-btn").addEventListener("click", sendStylistMessage);
-  document.getElementById("chat-input-field").addEventListener("keydown", (e) => { if (e.key === "Enter") sendStylistMessage(); });
+  if (get("clothing-form")) get("clothing-form").onsubmit = saveGarment;
+  if (get("generate-outfit-btn")) get("generate-outfit-btn").onclick = generateDailyOutfit;
+  if (get("chat-send-btn")) get("chat-send-btn").onclick = sendStylistMessage;
+  if (get("chat-input-field")) {
+    get("chat-input-field").onkeydown = (e) => { if (e.key === "Enter") sendStylistMessage(); };
+  }
 
-  // Filter Listeners
-  document.getElementById("wardrobe-search").addEventListener("input", applyFilters);
-  document.getElementById("filter-color").addEventListener("change", applyFilters);
-  document.getElementById("filter-season").addEventListener("change", applyFilters);
-  document.getElementById("filter-occasion").addEventListener("change", applyFilters);
-  document.getElementById("clear-filters-btn").addEventListener("click", resetFilters);
+  if (get("wardrobe-search")) get("wardrobe-search").oninput = applyFilters;
+  if (get("filter-color")) get("filter-color").onchange = applyFilters;
+  if (get("filter-season")) get("filter-season").onchange = applyFilters;
+  if (get("filter-occasion")) get("filter-occasion").onchange = applyFilters;
+  if (get("clear-filters-btn")) get("clear-filters-btn").onclick = resetFilters;
 
-  // Settings
-  document.getElementById("setting-collection").value = currentCollection;
-  document.getElementById("setting-collection").addEventListener("change", (e) => switchCollection(e.target.value));
-  document.getElementById("export-btn").addEventListener("click", exportWardrobe);
-  document.getElementById("signout-btn").addEventListener("click", handleSignOut);
+  if (get("setting-collection")) {
+    get("setting-collection").value = currentCollection;
+    get("setting-collection").onchange = (e) => switchCollection(e.target.value);
+  }
+  if (get("export-btn")) get("export-btn").onclick = exportWardrobe;
+  if (get("signout-btn")) get("signout-btn").onclick = handleSignOut;
 
-  // Navigation
   document.querySelectorAll(".nav-item").forEach(btn => {
-    btn.addEventListener("click", () => {
+    btn.onclick = () => {
       const viewName = btn.getAttribute("data-view");
       document.querySelectorAll(".app-view").forEach(v => v.classList.remove("active"));
       document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
-      document.getElementById(`view-${viewName}`).classList.add("active");
+      const view = get(`view-${viewName}`);
+      if (view) view.classList.add("active");
       btn.classList.add("active");
-    });
+    };
   });
 }
 
@@ -153,7 +177,7 @@ async function handleGoogleLogin() {
   try {
     await signInWithPopup(auth, googleProvider);
   } catch (err) {
-    alert("Google Sign-In note: " + err.message + "\n\nYou can use 'Enter Guest Demo Mode' if your domain is not authorized yet!");
+    alert("Google Sign-In note: " + err.message + "\n\nTip: You can tap 'Enter Guest Demo Mode' to immediately access the app without waiting for domain authorization.");
   }
 }
 
@@ -171,10 +195,12 @@ async function handleSignOut() {
   window.location.reload();
 }
 
-// Category Pills Setup
+// Category Navigation Setup
 function setupCategoryPills() {
   const container = document.getElementById("category-pills");
   const selectElem = document.getElementById("item-category");
+  if (!container || !selectElem) return;
+
   container.innerHTML = "";
   selectElem.innerHTML = "";
 
@@ -193,7 +219,9 @@ function setupCategoryPills() {
       selectElem.appendChild(opt);
     }
   });
-  document.getElementById("collection-badge").innerText = currentCollection.toUpperCase();
+
+  const badge = document.getElementById("collection-badge");
+  if (badge) badge.innerText = currentCollection.toUpperCase();
 }
 
 function switchCollection(newVal) {
@@ -203,7 +231,7 @@ function switchCollection(newVal) {
   applyFilters();
 }
 
-// Load Wardrobe Items
+// Wardrobe Loading
 async function loadWardrobe() {
   if (isGuestMode || !currentUser) {
     wardrobeItems = JSON.parse(localStorage.getItem("demo_wardrobe") || "[]");
@@ -216,7 +244,6 @@ async function loadWardrobe() {
     wardrobeItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     applyFilters();
   } catch (err) {
-    console.warn("Falling back to local storage:", err);
     wardrobeItems = JSON.parse(localStorage.getItem("demo_wardrobe") || "[]");
     applyFilters();
   }
@@ -225,12 +252,15 @@ async function loadWardrobe() {
 // Render Wardrobe Grid
 function renderGrid(items) {
   const container = document.getElementById("wardrobe-items-container");
+  if (!container) return;
   container.innerHTML = "";
-  document.getElementById("wardrobe-count").innerText = wardrobeItems.length;
+  
+  const countElem = document.getElementById("wardrobe-count");
+  if (countElem) countElem.innerText = wardrobeItems.length;
 
   if (items.length === 0) {
-    container.innerHTML = `<div style="grid-column: span 2; text-align: center; padding: 2rem; color: var(--text-secondary);">
-      No matching garments found.
+    container.innerHTML = `<div style="grid-column: span 2; text-align: center; padding: 2.5rem 1rem; color: var(--text-secondary);">
+      No matching garments found. Tap <strong>+ Add Clothes</strong> above to upload your first item!
     </div>`;
     return;
   }
@@ -239,7 +269,6 @@ function renderGrid(items) {
     const card = document.createElement("div");
     card.className = "clothing-card";
 
-    // Tags preview
     const tagsHtml = (item.tags || []).slice(0, 3).map(t => `<span class="tag-micro">${escapeHtml(t)}</span>`).join("");
 
     card.innerHTML = `
@@ -263,7 +292,7 @@ function escapeHtml(str) {
   return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-// Delete item
+// Global Actions for Wardrobe Cards
 window.deleteItem = async function(id) {
   const target = wardrobeItems.find(i => i.id === id);
   const name = target ? target.name : "this garment";
@@ -277,14 +306,13 @@ window.deleteItem = async function(id) {
   applyFilters();
 };
 
-// Edit Item: Populates the full form
 window.editItem = function(id) {
   const item = wardrobeItems.find(i => i.id === id);
   if (!item) return;
   openUploadModal(item);
 };
 
-// Open Modal in either Add or Edit Mode
+// Open Modal (Add or Edit Mode)
 function openUploadModal(existingItem = null) {
   const modal = document.getElementById("upload-modal");
   const form = document.getElementById("clothing-form");
@@ -301,7 +329,6 @@ function openUploadModal(existingItem = null) {
   isFormEditedByUser = false;
 
   if (existingItem) {
-    // EDIT MODE
     editingItemId = existingItem.id;
     title.innerText = "Edit Garment";
     saveBtn.innerText = "Save Changes";
@@ -326,7 +353,6 @@ function openUploadModal(existingItem = null) {
     previewWrapper.classList.remove("hidden");
     pickerPrompt.classList.add("hidden");
   } else {
-    // ADD MODE
     editingItemId = null;
     title.innerText = "Add Garment";
     saveBtn.innerText = "Save to Wardrobe";
@@ -354,7 +380,7 @@ function closeUploadModal() {
   isFormEditedByUser = false;
 }
 
-// Image Handling & Visual Compression
+// Image File Reading & Automatic Optimization
 function handleImageUpload(e) {
   const file = e.target.files[0];
   if (!file) return;
@@ -379,7 +405,6 @@ function handleImageUpload(e) {
       document.getElementById("preview-wrapper").classList.remove("hidden");
       document.getElementById("picker-prompt").classList.add("hidden");
 
-      // Check if user already customized details; prompt if in edit mode
       if (isFormEditedByUser && editingItemId) {
         if (confirm("Run AI Recognition on the newly uploaded photo to update detected fields?")) {
           runAiClothingRecognition(canvas, capturedBase64);
@@ -393,142 +418,7 @@ function handleImageUpload(e) {
   reader.readAsDataURL(file);
 }
 
-// AI Recognition Engine (Zero-cost client vision with backend fallback)
+// AI Recognition Engine (Zero-Cost Client Vision + Optional Backend Support)
 async function runAiClothingRecognition(canvas, base64Data) {
   const banner = document.getElementById("ai-status-banner");
-  const notice = document.getElementById("ai-result-notice");
-  const statusText = document.getElementById("ai-status-text");
-
-  banner.classList.remove("hidden");
-  notice.classList.add("hidden");
-  statusText.innerText = "Analyzing garment colors, fabric pattern & category...";
-
-  let recognizedData = null;
-
-  // 1. Try Backend Gemini Proxy if available
-  try {
-    const token = currentUser ? await currentUser.getIdToken() : "demo-token";
-    const res = await fetch(`${BACKEND_URL}/api/recognize`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-      body: JSON.stringify({ imageBase64: base64Data.split(",")[1] || base64Data })
-    });
-    if (res.ok) {
-      const d = await res.json();
-      if (d.success && d.data) recognizedData = d.data;
-    }
-  } catch (err) {
-    // Backend offline / not deployed; proceed to Client Visual Engine
-  }
-
-  // 2. Built-in Client Visual Analyzer Engine
-  if (!recognizedData) {
-    recognizedData = analyzeImageClientSide(canvas);
-  }
-
-  banner.classList.add("hidden");
-
-  if (recognizedData) {
-    populateDetectedDetails(recognizedData);
-    notice.innerHTML = `✨ <strong>AI Recognition:</strong> Detected <strong>${recognizedData.primaryColor}</strong> ${recognizedData.category || "Garment"} (${recognizedData.pattern || "Plain"}). You can edit any field below.`;
-    notice.classList.remove("hidden");
-  }
-}
-
-// Client-Side Canvas Visual Analyzer (Color histogram + Luminance variance)
-function analyzeImageClientSide(canvas) {
-  const ctx = canvas.getContext("2d");
-  const w = canvas.width;
-  const h = canvas.height;
-
-  // Sample center 55% of image to avoid background borders
-  const startX = Math.floor(w * 0.22);
-  const startY = Math.floor(h * 0.22);
-  const sampleW = Math.floor(w * 0.56);
-  const sampleH = Math.floor(h * 0.56);
-
-  const imgData = ctx.getImageData(startX, startY, sampleW, sampleH).data;
-  const colorCounts = {};
-  let totalPixels = 0;
-  const luminances = [];
-
-  for (let i = 0; i < imgData.length; i += 16) { // Step by 4 pixels (16 bytes)
-    const r = imgData[i];
-    const g = imgData[i + 1];
-    const b = imgData[i + 2];
-    const a = imgData[i + 3];
-
-    if (a < 128) continue; // Skip transparency
-
-    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    luminances.push(lum);
-
-    const named = classifyRgbToColorName(r, g, b);
-    colorCounts[named] = (colorCounts[named] || 0) + 1;
-    totalPixels++;
-  }
-
-  // Sort dominant colors
-  const sortedColors = Object.keys(colorCounts).sort((a, b) => colorCounts[b] - colorCounts[a]);
-  const primaryColor = sortedColors[0] || "Black";
-  let secondaryColor = "None";
-  if (sortedColors[1] && (colorCounts[sortedColors[1]] / totalPixels) > 0.18) {
-    secondaryColor = sortedColors[1];
-  }
-
-  // Pattern detection: Standard deviation of luminance
-  let pattern = "Plain";
-  if (luminances.length > 0) {
-    const meanLum = luminances.reduce((acc, v) => acc + v, 0) / luminances.length;
-    const variance = luminances.reduce((acc, v) => acc + Math.pow(v - meanLum, 2), 0) / luminances.length;
-    const stdDev = Math.sqrt(variance);
-    if (stdDev > 48) {
-      pattern = secondaryColor !== "None" ? "Striped" : "Printed";
-    } else if (stdDev > 35) {
-      pattern = "Textured";
-    }
-  }
-
-  // Aspect ratio heuristics for category estimation
-  const ratio = h / w;
-  let category = "Tops";
-  const catList = FASHION_CATEGORIES[currentCollection] || FASHION_CATEGORIES.women;
-
-  if (ratio > 1.35) {
-    category = catList.includes("Dresses") ? "Dresses" : (catList.includes("Kurtis") ? "Kurtis" : "Trousers");
-  } else if (ratio < 0.85) {
-    category = catList.includes("Shoes") ? "Shoes" : "T-shirts";
-  } else {
-    category = catList.includes("Shirts") ? "Shirts" : "Tops";
-  }
-
-  return {
-    primaryColor,
-    secondaryColor,
-    pattern,
-    category,
-    sleeve: ["Tops", "Shirts", "Kurtis", "Dresses"].includes(category) ? "Short Sleeve" : "Not Applicable",
-    season: ["White", "Yellow", "Light Blue", "Pink"].includes(primaryColor) ? "Summer" : "All-Season",
-    occasion: "Casual"
-  };
-}
-
-// Accurate RGB to Palette Matcher
-function classifyRgbToColorName(r, g, b) {
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const lum = (max + min) / 2;
-
-  if (max - min < 22) {
-    if (lum < 45) return "Black";
-    if (lum > 215) return "White";
-    if (lum > 175) return "Cream";
-    return "Grey";
-  }
-
-  // Color coordinate heuristics
-  if (r > 160 && g < 75 && b < 75) return "Red";
-  if (r > 110 && g < 40 && b < 60) return "Maroon";
-  if (r < 70 && g < 85 && b > 120) return "Navy Blue";
-  if (r < 140 && g > 150 && b > 190) return "Light Blue";
-  if (r > 180 && g > 170 && b > 130) retu
+  const notice = documen

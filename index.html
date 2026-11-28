@@ -3,22 +3,37 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>AI Wardrobe Assistant — Haute Intelligence</title>
+  <title>AI Wardrobe Assistant</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 
   <script>
-    function dismissSplashNow() {
+    // Fail-safe to dismiss splash screen so screen never locks
+    function removeSplash() {
       const splash = document.getElementById("splash-screen");
       if (splash) {
         splash.style.opacity = "0";
-        splash.style.pointerEvents = "none";
-        setTimeout(() => { splash.style.display = "none"; }, 350);
+        setTimeout(() => { 
+          splash.style.display = "none"; 
+          splash.style.pointerEvents = "none";
+        }, 300);
       }
     }
-    setTimeout(dismissSplashNow, 800);
+    setTimeout(removeSplash, 1000);
+
+    // Immediate Guest Mode fallback for instant mobile tap response
+    window.enableGuestMode = function() {
+      var modal = document.getElementById("auth-modal");
+      if (modal) modal.classList.remove("active");
+      removeSplash();
+      var name = document.getElementById("user-display-name");
+      if (name) name.innerText = "Guest User (Demo)";
+      var email = document.getElementById("user-display-email");
+      if (email) email.innerText = "Saved locally on this device";
+      if (window.loadAllUserData) window.loadAllUserData();
+    };
   </script>
 </head>
 <body>
@@ -60,7 +75,7 @@
         <button id="demo-mode-btn" class="btn-demo" type="button" onclick="window.enableGuestMode()">
           Enter Guest Demo Mode
         </button>
-        <p class="auth-notice">No sign-up required. Your wardrobe is stored privately on your device.</p>
+        <p class="auth-notice">No registration required in demo mode. All data is saved privately on your device.</p>
       </div>
     </div>
   </div>
@@ -73,43 +88,43 @@
         <div class="brand-logo-small">A|W</div>
         <div>
           <h3 class="serif">AI Wardrobe</h3>
-          <span class="user-tier-badge" id="drawer-user-tier">Guest Mode</span>
+          <span class="user-tier-badge" id="drawer-user-tier">Guest Session</span>
         </div>
       </div>
-      <button class="btn-icon" type="button" onclick="window.toggleDrawer(false)">✕</button>
+      <button class="btn-icon" onclick="window.toggleDrawer(false)">✕</button>
     </div>
 
     <div class="drawer-user-card" onclick="window.navigateTo('view-profile')">
       <div class="avatar-ring" id="drawer-avatar">G</div>
       <div class="drawer-user-info">
         <strong id="drawer-user-name">Guest User</strong>
-        <span id="drawer-user-email">Offline Storage</span>
+        <span id="drawer-user-email">Offline Mode</span>
       </div>
     </div>
 
     <nav class="drawer-nav">
       <div class="nav-group-label">CORE</div>
-      <button type="button" class="drawer-link active" data-view="view-dashboard" onclick="window.navigateTo('view-dashboard')">📊 Dashboard</button>
-      <button type="button" class="drawer-link" data-view="view-wardrobe" onclick="window.navigateTo('view-wardrobe')">👗 My Wardrobe</button>
-      <button type="button" class="drawer-link" data-view="view-add-clothes" onclick="window.navigateTo('view-add-clothes')">➕ Add Clothes & AI Scan</button>
-      <button type="button" class="drawer-link" data-view="view-generator" onclick="window.navigateTo('view-generator')">✨ AI Outfit Generator</button>
+      <button class="drawer-link active" data-view="view-dashboard" onclick="window.navigateTo('view-dashboard')">📊 Dashboard</button>
+      <button class="drawer-link" data-view="view-wardrobe" onclick="window.navigateTo('view-wardrobe')">👗 My Wardrobe</button>
+      <button class="drawer-link" data-view="view-add-clothes" onclick="window.navigateTo('view-add-clothes')">➕ Add Clothes & AI Scan</button>
+      <button class="drawer-link" data-view="view-generator" onclick="window.navigateTo('view-generator')">✨ AI Outfit Generator</button>
 
       <div class="nav-group-label">STYLING & PLANNING</div>
-      <button type="button" class="drawer-link" data-view="view-weather-stylist" onclick="window.navigateTo('view-weather-stylist')">🌦️ Weather Stylist</button>
-      <button type="button" class="drawer-link" data-view="view-daily-planner" onclick="window.navigateTo('view-daily-planner')">📅 Daily Outfit Planner</button>
-      <button type="button" class="drawer-link" data-view="view-weekly-planner" onclick="window.navigateTo('view-weekly-planner')">🗓️ Weekly Planner</button>
-      <button type="button" class="drawer-link" data-view="view-favourites" onclick="window.navigateTo('view-favourites')">❤️ Favourite Outfits</button>
-      <button type="button" class="drawer-link" data-view="view-history" onclick="window.navigateTo('view-history')">🕒 Outfit History</button>
-      <button type="button" class="drawer-link" data-view="view-chat" onclick="window.navigateTo('view-chat')">💬 Style Concierge Chat</button>
+      <button class="drawer-link" data-view="view-weather-stylist" onclick="window.navigateTo('view-weather-stylist')">🌦️ Weather Stylist</button>
+      <button class="drawer-link" data-view="view-daily-planner" onclick="window.navigateTo('view-daily-planner')">📅 Daily Outfit Planner</button>
+      <button class="drawer-link" data-view="view-weekly-planner" onclick="window.navigateTo('view-weekly-planner')">🗓️ Weekly Planner</button>
+      <button class="drawer-link" data-view="view-favourites" onclick="window.navigateTo('view-favourites')">❤️ Favourite Outfits</button>
+      <button class="drawer-link" data-view="view-history" onclick="window.navigateTo('view-history')">🕒 Outfit History</button>
+      <button class="drawer-link" data-view="view-chat" onclick="window.navigateTo('view-chat')">💬 Style Concierge Chat</button>
 
       <div class="nav-group-label">MANAGEMENT & PREFERENCES</div>
-      <button type="button" class="drawer-link" data-view="view-analytics" onclick="window.navigateTo('view-analytics')">📈 Wardrobe Analytics</button>
-      <button type="button" class="drawer-link" data-view="view-search-filter" onclick="window.navigateTo('view-search-filter')">🔍 Search & Deep Filters</button>
-      <button type="button" class="drawer-link" data-view="view-preferences" onclick="window.navigateTo('view-preferences')">🎨 Style Preferences</button>
-      <button type="button" class="drawer-link" data-view="view-notifications" onclick="window.navigateTo('view-notifications')">🔔 Notifications <span id="drawer-notif-pill" class="badge-counter">0</span></button>
-      <button type="button" class="drawer-link" data-view="view-profile" onclick="window.navigateTo('view-profile')">👤 My Profile</button>
-      <button type="button" class="drawer-link" data-view="view-settings" onclick="window.navigateTo('view-settings')">⚙️ Settings</button>
-      <button type="button" class="drawer-link" data-view="view-help" onclick="window.navigateTo('view-help')">❓ Help & Support</button>
+      <button class="drawer-link" data-view="view-analytics" onclick="window.navigateTo('view-analytics')">📈 Wardrobe Analytics</button>
+      <button class="drawer-link" data-view="view-search-filter" onclick="window.navigateTo('view-search-filter')">🔍 Search & Deep Filters</button>
+      <button class="drawer-link" data-view="view-preferences" onclick="window.navigateTo('view-preferences')">🎨 Style Preferences</button>
+      <button class="drawer-link" data-view="view-notifications" onclick="window.navigateTo('view-notifications')">🔔 Notifications <span id="drawer-notif-pill" class="badge-counter">0</span></button>
+      <button class="drawer-link" data-view="view-profile" onclick="window.navigateTo('view-profile')">👤 My Profile</button>
+      <button class="drawer-link" data-view="view-settings" onclick="window.navigateTo('view-settings')">⚙️ Settings</button>
+      <button class="drawer-link" data-view="view-help" onclick="window.navigateTo('view-help')">❓ Help & Support</button>
     </nav>
   </aside>
 
@@ -117,7 +132,7 @@
   <div id="app-container" class="app-container">
     <header class="app-header">
       <div class="header-left">
-        <button class="btn-icon" type="button" onclick="window.toggleDrawer(true)" aria-label="Open menu">☰</button>
+        <button class="btn-icon" onclick="window.toggleDrawer(true)" aria-label="Open menu">☰</button>
         <h1 class="logo-title" onclick="window.navigateTo('view-dashboard')">WARDROBE</h1>
         <span id="collection-badge" class="badge">WOMEN</span>
       </div>
@@ -126,7 +141,7 @@
           <span id="weather-temp">--°C</span>
           <span id="weather-icon">☀️</span>
         </div>
-        <button class="btn-icon notif-bell" type="button" onclick="window.navigateTo('view-notifications')" aria-label="Notifications">
+        <button class="btn-icon notif-bell" onclick="window.navigateTo('view-notifications')" aria-label="Notifications">
           🔔<span id="header-notif-dot" class="notif-dot hidden"></span>
         </button>
         <div class="user-avatar-small" id="header-avatar" onclick="window.navigateTo('view-profile')">G</div>
@@ -139,12 +154,13 @@
       <section id="view-dashboard" class="app-view active">
         <div class="welcome-banner">
           <div>
-            <span class="greeting-sub" id="dashboard-greeting-time">Welcome,</span>
+            <span class="greeting-sub" id="dashboard-greeting-time">Good morning,</span>
             <h2 class="serif greeting-name" id="dashboard-user-name">Fashion Enthusiast</h2>
           </div>
-          <button class="btn-accent" type="button" onclick="window.navigateTo('view-add-clothes')">+ Add Clothes</button>
+          <button class="btn-accent" onclick="window.navigateTo('view-add-clothes')">+ Add Clothes</button>
         </div>
 
+        <!-- Quick Stats Cards -->
         <div class="stats-row">
           <div class="stat-card" onclick="window.navigateTo('view-wardrobe')">
             <span class="stat-number" id="dash-stat-total">0</span>
@@ -156,30 +172,32 @@
           </div>
           <div class="stat-card" onclick="window.navigateTo('view-daily-planner')">
             <span class="stat-number" id="dash-stat-planned">0</span>
-            <span class="stat-label">Planned</span>
+            <span class="stat-label">Planned Looks</span>
           </div>
-          <div class="stat-card" onclick="window.navigateTo('view-history')">
+          <div class="stat-card" onclick="window.navigateTo('view-analytics')">
             <span class="stat-number" id="dash-stat-worn">0</span>
-            <span class="stat-label">Worn</span>
+            <span class="stat-label">Worn Items</span>
           </div>
         </div>
 
+        <!-- Today's Smart Outfit Hero Card -->
         <div class="card hero-outfit-card">
           <div class="card-header-flex">
             <div>
               <span class="tag-badge">TODAY'S SMART OUTFIT</span>
               <h3 class="serif" id="dash-hero-title">Weather-Matched Recommendation</h3>
             </div>
-            <button class="btn-text-gold" type="button" onclick="window.navigateTo('view-weather-stylist')">Forecast &rarr;</button>
+            <button class="btn-text-gold" onclick="window.navigateTo('view-weather-stylist')">View Weather &rarr;</button>
           </div>
           <div class="curated-items-row" id="dash-hero-items"></div>
           <p class="hero-outfit-desc" id="dash-hero-desc">Add clothes to receive instant weather-coordinated styling every morning.</p>
           <div class="hero-actions">
-            <button class="btn-primary" type="button" onclick="window.generateQuickOutfit()">✨ Fresh Look</button>
-            <button class="btn-secondary" type="button" onclick="window.navigateTo('view-generator')">Generator Studio</button>
+            <button class="btn-primary" onclick="window.generateQuickOutfit()">✨ Generate Fresh Look</button>
+            <button class="btn-secondary" onclick="window.navigateTo('view-generator')">Open Generator</button>
           </div>
         </div>
 
+        <!-- Quick Studio Navigation -->
         <h4 class="section-heading serif">Quick Studios</h4>
         <div class="features-grid">
           <div class="feature-tile" onclick="window.navigateTo('view-generator')">
@@ -200,7 +218,7 @@
           <div class="feature-tile" onclick="window.navigateTo('view-chat')">
             <span class="tile-icon">💬</span>
             <strong>AI Stylist Chat</strong>
-            <p>Styling suggestions & advice</p>
+            <p>Direct styling advice</p>
           </div>
         </div>
       </section>
@@ -212,7 +230,7 @@
             <h2 class="serif section-title">My Profile</h2>
             <p class="subtitle">Personal identity & styling preferences</p>
           </div>
-          <button class="btn-secondary" type="button" onclick="window.handleSignOut()">Sign Out</button>
+          <button class="btn-secondary" onclick="window.handleSignOut()">Sign Out</button>
         </div>
 
         <div class="profile-card-large">
@@ -231,7 +249,7 @@
           <div class="input-row">
             <div class="input-group">
               <label>Full Name</label>
-              <input type="text" id="prof-name" placeholder="Your Name" required>
+              <input type="text" id="prof-name" placeholder="Coco Chanel" required>
             </div>
             <div class="input-group">
               <label>Email Address</label>
@@ -267,7 +285,7 @@
 
           <div class="input-group">
             <label>Style Bio / Notes</label>
-            <textarea id="prof-bio" rows="3" placeholder="Tell your stylist about your preferences, comfort rules, or dress codes..."></textarea>
+            <textarea id="prof-bio" rows="3" placeholder="Tell your AI stylist about your preferences, comfort rules, or dress codes..."></textarea>
           </div>
 
           <button type="submit" class="btn-primary full-width">Save Profile Changes</button>
@@ -281,11 +299,11 @@
             <h2 class="serif section-title">My Collection</h2>
             <p class="subtitle"><span id="wardrobe-count">0</span> items catalogued</p>
           </div>
-          <button class="btn-accent" type="button" onclick="window.navigateTo('view-add-clothes')">+ Add Clothes</button>
+          <button class="btn-accent" onclick="window.navigateTo('view-add-clothes')">+ Add Clothes</button>
         </div>
 
         <div class="filter-bar">
-          <input type="text" id="wardrobe-search" placeholder="Search by color, garment name, tags..." oninput="window.applyFilters()">
+          <input type="text" id="wardrobe-search" placeholder="Search by color, garment name, tags..." oninput="window.renderWardrobeGrid()">
           <div class="category-scroll" id="category-pills"></div>
         </div>
 
@@ -297,7 +315,7 @@
         <div class="view-header">
           <div>
             <h2 class="serif section-title">Add & Scan Clothes</h2>
-            <p class="subtitle">Automatic AI feature detection with manual control</p>
+            <p class="subtitle">Automatic AI feature detection with manual editing</p>
           </div>
         </div>
 
@@ -322,12 +340,14 @@
             <input type="file" id="add-gallery-input" accept="image/*" class="hidden" onchange="window.handleGarmentImageSelected(event)">
           </div>
 
+          <!-- AI Recognition Status -->
           <div id="ai-scan-banner" class="ai-status-banner hidden">
             <div class="loader-spinner small"></div>
             <span id="ai-scan-status-text">Scanning garment with AI Vision...</span>
           </div>
           <div id="ai-scan-result-notice" class="ai-result-notice hidden"></div>
 
+          <!-- Garment Form -->
           <form id="add-clothing-form" onsubmit="window.saveNewGarment(event)">
             <input type="hidden" id="add-item-id" value="">
 
@@ -398,7 +418,7 @@
               </div>
               <div class="input-group">
                 <label>Material (If known)</label>
-                <input type="text" id="add-material" placeholder="e.g. Linen, Cotton, Silk">
+                <input type="text" id="add-material" placeholder="e.g. 100% Linen, Cotton, Silk">
               </div>
             </div>
 
@@ -429,11 +449,11 @@
 
             <div class="input-group">
               <label>Tags (Comma-separated)</label>
-              <input type="text" id="add-tags" placeholder="e.g. favourite, breathable, summer">
+              <input type="text" id="add-tags" placeholder="e.g. favourite, breathable, summer-vibes">
             </div>
 
             <div class="input-group">
-              <label>Description & Personal Notes</label>
+              <label>Description & Notes</label>
               <textarea id="add-notes" rows="2" placeholder="Dry clean only; pairs with white sneakers..."></textarea>
             </div>
 
@@ -477,7 +497,7 @@
             </div>
           </div>
 
-          <button class="btn-primary full-width" type="button" onclick="window.generateCustomOutfit()">✨ Generate Outfit</button>
+          <button class="btn-primary full-width" onclick="window.generateCustomOutfit()">✨ Generate New Outfit</button>
         </div>
 
         <div id="gen-result-card" class="card outfit-display-card hidden">
@@ -486,7 +506,7 @@
               <span class="tag-badge" id="gen-outfit-badge">AI COORDINATION</span>
               <h3 class="serif" id="gen-outfit-title">Curated Look</h3>
             </div>
-            <button class="btn-icon" id="gen-fav-btn" type="button" onclick="window.toggleSaveCurrentOutfit()">🤍</button>
+            <button class="btn-icon" id="gen-fav-btn" onclick="window.toggleSaveCurrentOutfit()">🤍</button>
           </div>
 
           <div class="curated-items-row" id="gen-items-display"></div>
@@ -499,8 +519,8 @@
           </div>
 
           <div class="hero-actions">
-            <button class="btn-secondary" type="button" onclick="window.generateCustomOutfit()">🔄 Try Another Combination</button>
-            <button class="btn-primary" type="button" onclick="window.logOutfitToHistory()">Wear Today (Log to History)</button>
+            <button class="btn-secondary" onclick="window.generateCustomOutfit()">🔄 Try Another Combination</button>
+            <button class="btn-primary" onclick="window.logOutfitToHistory()">Wear Today (Log to History)</button>
           </div>
         </div>
       </section>
@@ -512,18 +532,18 @@
             <h2 class="serif section-title">Live Weather Stylist</h2>
             <p class="subtitle">Full-day meteorological wardrobe curation</p>
           </div>
-          <button class="btn-secondary" type="button" onclick="window.detectUserLocation()">📍 Auto Detect</button>
+          <button class="btn-secondary" onclick="window.detectUserLocation()">📍 Auto Detect</button>
         </div>
 
         <div class="weather-search-bar">
           <input type="text" id="weather-city-input" placeholder="Type city (e.g. London, Mumbai, Tokyo)...">
-          <button class="btn-primary" type="button" onclick="window.searchCityWeather()">Search</button>
+          <button class="btn-primary" onclick="window.searchCityWeather()">Search</button>
         </div>
 
         <div class="card weather-hero-card">
           <div class="weather-hero-top">
             <div>
-              <h3 class="weather-city-name" id="wx-city-name">Detecting Weather...</h3>
+              <h3 class="weather-city-name" id="wx-city-name">Detecting City...</h3>
               <p class="weather-condition-text" id="wx-condition">Pleasant</p>
             </div>
             <div class="weather-temp-huge">
@@ -570,7 +590,7 @@
               <span class="tag-badge">WEATHER-TUNED LOOK</span>
               <h4 class="serif" id="wx-outfit-heading">Recommended for Current Conditions</h4>
             </div>
-            <button class="btn-text-gold" type="button" onclick="window.generateWeatherOutfit()">Refresh Recommendation</button>
+            <button class="btn-text-gold" onclick="window.generateWeatherOutfit()">Refresh Recommendation</button>
           </div>
           <div class="curated-items-row" id="wx-curated-items"></div>
           <p id="wx-outfit-explanation" class="hero-outfit-desc"></p>
@@ -604,14 +624,14 @@
           </div>
 
           <div class="input-group">
-            <label>Occasion / Event Title</label>
-            <input type="text" id="daily-plan-event" placeholder="e.g. Office meeting, casual lunch, dinner party">
+            <label>Plan Occasion / Event</label>
+            <input type="text" id="daily-plan-event" placeholder="e.g. Office presentation, dinner with friends">
           </div>
 
-          <button class="btn-primary full-width" type="button" onclick="window.saveCurrentToDailyPlan()">Assign Look to Selected Slot</button>
+          <button class="btn-primary full-width" onclick="window.saveCurrentToDailyPlan()">Assign Current Generated Outfit to Slot</button>
         </div>
 
-        <h4 class="section-heading serif">Scheduled Slots</h4>
+        <h4 class="section-heading serif">Scheduled Slots for Selected Day</h4>
         <div class="planner-slots-list" id="daily-slots-container"></div>
       </section>
 
@@ -620,9 +640,9 @@
         <div class="view-header">
           <div>
             <h2 class="serif section-title">Weekly Planner</h2>
-            <p class="subtitle">7-day continuous schedule without duplicate wear</p>
+            <p class="subtitle">7-day continuous styling without accidental repetitions</p>
           </div>
-          <button class="btn-secondary" type="button" onclick="window.autoPlanFullWeek()">✨ Auto-Plan Week</button>
+          <button class="btn-secondary" onclick="window.autoPlanFullWeek()">✨ Auto-Plan Week</button>
         </div>
 
         <div class="weekly-cards-grid" id="weekly-days-container"></div>
@@ -676,10 +696,10 @@
 
           <div class="input-group">
             <label>Modesty / Dress Code Rules</label>
-            <input type="text" id="pref-dresscode" placeholder="e.g. Sleeves required, formal dress code">
+            <input type="text" id="pref-dresscode" placeholder="e.g. Sleeves required for college/office">
           </div>
 
-          <button class="btn-primary full-width" type="button" onclick="window.saveStylePreferences()">Save Preferences</button>
+          <button class="btn-primary full-width" onclick="window.saveStylePreferences()">Save Preferences</button>
         </div>
       </section>
 
@@ -706,7 +726,7 @@
             <h2 class="serif section-title">Notifications</h2>
             <p class="subtitle">Daily styling reminders & forecast alerts</p>
           </div>
-          <button class="btn-text-gold" type="button" onclick="window.clearAllNotifications()">Clear All</button>
+          <button class="btn-text-gold" onclick="window.clearAllNotifications()">Clear All</button>
         </div>
         <div class="card" style="margin-bottom: 1rem;">
           <div class="card-header-flex">
@@ -714,4 +734,122 @@
               <strong>Browser Push Notifications</strong>
               <p class="subtitle">Receive morning outfit alerts</p>
             </div>
-            <button class="btn-secondary" type="button" onclick="window.requestNotificationPermission()">
+            <button class="btn-secondary" onclick="window.requestNotificationPermission()">Enable</button>
+          </div>
+        </div>
+        <div class="notif-list" id="notifications-container"></div>
+      </section>
+
+      <!-- 15. SETTINGS -->
+      <section id="view-settings" class="app-view">
+        <div class="view-header">
+          <h2 class="serif section-title">Application Settings</h2>
+        </div>
+        <div class="card">
+          <h4>Data Management</h4>
+          <p class="subtitle" style="margin-bottom:1rem;">Export or restore your wardrobe database safely.</p>
+          <button class="btn-secondary full-width" onclick="window.exportWardrobe()">📦 Export Full Wardrobe (.json)</button>
+          <div style="margin-top:1rem;">
+            <label class="btn-secondary full-width" style="text-align:center; display:block;">
+              📥 Import Backup (.json)
+              <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="window.importWardrobeJson(event)">
+            </label>
+          </div>
+          <hr style="margin:1.5rem 0; border:none; border-top:1px solid var(--border-subtle);">
+          <button class="btn-danger full-width" onclick="window.handleSignOut()">Sign Out</button>
+        </div>
+      </section>
+
+      <!-- 16. HELP AND SUPPORT -->
+      <section id="view-help" class="app-view">
+        <div class="view-header">
+          <h2 class="serif section-title">Help & Support</h2>
+        </div>
+        <div class="card help-card">
+          <h4>How AI Outfit Recommendation Works</h4>
+          <p>The recommendation engine pairs garments using color harmony theory (complementary, monochromatic, analogous) combined with live weather from Open-Meteo and your selected occasion.</p>
+          <h4 style="margin-top:1rem;">Private Storage & Security</h4>
+          <p>Your photos and wardrobe metadata are stored strictly in your private user space. In Guest Mode, all data is retained directly in your browser's private storage.</p>
+          <h4 style="margin-top:1rem;">Adding Clothes Faster</h4>
+          <p>Use the camera button to snap an item on a plain background. The AI Vision scanner will automatically detect the category, primary color, secondary color, and pattern for you to review and confirm.</p>
+        </div>
+      </section>
+
+      <!-- WARDROBE ANALYTICS -->
+      <section id="view-analytics" class="app-view">
+        <div class="view-header">
+          <div>
+            <h2 class="serif section-title">Wardrobe Analytics</h2>
+            <p class="subtitle">Statistics and insights based on your catalog</p>
+          </div>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card">
+            <span class="stat-number" id="stat-tops">0</span>
+            <span class="stat-label">Tops / Shirts</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-number" id="stat-bottoms">0</span>
+            <span class="stat-label">Bottoms</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-number" id="stat-shoes">0</span>
+            <span class="stat-label">Footwear</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-number" id="stat-ethnic">0</span>
+            <span class="stat-label">One-Piece / Ethnic</span>
+          </div>
+        </div>
+        <div class="card">
+          <h4>Colour Distribution</h4>
+          <div id="analytics-color-bars" style="margin-top: 1rem;"></div>
+        </div>
+      </section>
+
+      <!-- STYLE CONCIERGE CHAT -->
+      <section id="view-chat" class="app-view">
+        <div class="chat-container">
+          <div class="chat-header">
+            <div>
+              <h3 class="serif">Style Concierge</h3>
+              <p class="subtitle">AI advice trained on your actual wardrobe</p>
+            </div>
+          </div>
+          <div class="chat-messages" id="chat-messages">
+            <div class="chat-msg model">
+              Hello! I am your AI Wardrobe Stylist. Ask me what to wear today, how to pair a specific piece, or what fits today's weather!
+            </div>
+          </div>
+          <div class="chat-input-bar">
+            <input type="text" id="chat-input-field" placeholder="Ask your stylist..." onkeydown="if(event.key==='Enter') window.sendStylistMessage()">
+            <button id="chat-send-btn" class="btn-send" onclick="window.sendStylistMessage()">Send</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (5 Core Hubs) -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-view="view-dashboard" onclick="window.navigateTo('view-dashboard', this)">
+        <span>🏠</span><span class="nav-label">Home</span>
+      </button>
+      <button class="nav-item" data-view="view-wardrobe" onclick="window.navigateTo('view-wardrobe', this)">
+        <span>👗</span><span class="nav-label">Wardrobe</span>
+      </button>
+      <button class="nav-item" data-view="view-add-clothes" onclick="window.navigateTo('view-add-clothes', this)">
+        <span>➕</span><span class="nav-label">Add</span>
+      </button>
+      <button class="nav-item" data-view="view-generator" onclick="window.navigateTo('view-generator', this)">
+        <span>✨</span><span class="nav-label">Stylist</span>
+      </button>
+      <button class="nav-item" data-view="view-profile" onclick="window.navigateTo('view-profile', this)">
+        <span>👤</span><span class="nav-label">Profile</span>
+      </button>
+    </nav>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

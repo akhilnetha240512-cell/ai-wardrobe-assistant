@@ -1,12 +1,12 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-app.js";
 import { 
-  getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut 
+  getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut 
 } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-auth.js";
 import { 
-  getFirestore, doc, setDoc, getDocs, collection, query, orderBy, deleteDoc 
+  getFirestore, doc, setDoc, getDoc, getDocs, collection, query, orderBy, deleteDoc 
 } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js";
 
-// Firebase Project configuration
+// Exact Firebase Project credentials
 const firebaseConfig = {
   apiKey: "AIzaSyDfMWN_oPLW0YBj9h9XZ0Jq79h_dL88WcY",
   authDomain: "ai-wardrobe-assistant-16bd6.firebaseapp.com",
@@ -23,12 +23,10 @@ try {
   db = getFirestore(app);
   googleProvider = new GoogleAuthProvider();
 } catch (err) {
-  console.warn("Firebase offline or initialization deferred:", err);
+  console.warn("Firebase initialized in fallback mode:", err);
 }
 
-const BACKEND_URL = "https://wardrobe-ai-backend.workers.dev";
-
-// Fashion Collections Data
+// Collections and Taxonomy
 const FASHION_CATEGORIES = {
   women: [
     "All", "Tops", "T-shirts", "Shirts", "Jeans", "Trousers", "Leggings", "Shorts", 
@@ -43,17 +41,22 @@ const FASHION_CATEGORIES = {
   custom: ["All", "Tops", "Bottoms", "Ethnic", "Outerwear", "Footwear", "Accessories"]
 };
 
-// Color Harmony Engine
+const COLOR_PALETTE = [
+  "Black", "White", "Navy Blue", "Beige", "Light Blue", "Red", "Maroon", 
+  "Olive Green", "Grey", "Yellow", "Pink", "Brown", "Cream", "Gold", "Orange", "Purple"
+];
+
+// Color Theory Rules for Matching
 const COLOR_MATCHES = {
   "Black": ["White", "Grey", "Red", "Beige", "Light Blue", "Navy Blue", "Maroon", "Pink"],
-  "White": ["Navy Blue", "Black", "Olive Green", "Beige", "Maroon", "Denim", "Pink"],
+  "White": ["Navy Blue", "Black", "Olive Green", "Beige", "Maroon", "Denim", "Pink", "Gold"],
   "Navy Blue": ["White", "Beige", "Grey", "Cream", "Brown", "Khaki"],
   "Beige": ["Navy Blue", "Brown", "White", "Black", "Maroon", "Olive Green"],
-  "Red": ["Black", "White", "Navy Blue"],
+  "Red": ["Black", "White", "Navy Blue", "Beige"],
   "Maroon": ["Beige", "Cream", "Gold", "White", "Black"],
-  "Grey": ["Black", "White", "Navy Blue", "Maroon"],
+  "Grey": ["Black", "White", "Navy Blue", "Maroon", "Pink"],
   "Olive Green": ["Beige", "White", "Black", "Cream"],
-  "Light Blue": ["White", "Navy Blue", "Beige", "Black"],
+  "Light Blue": ["White", "Navy Blue", "Beige", "Black", "Grey"],
   "Yellow": ["Navy Blue", "White", "Black", "Grey"],
   "Pink": ["White", "Navy Blue", "Grey", "Beige"],
   "Brown": ["Beige", "White", "Cream", "Light Blue", "Navy Blue"],
@@ -63,42 +66,84 @@ const COLOR_MATCHES = {
   "Purple": ["White", "Grey", "Black", "Beige"]
 };
 
-// App State
+// Global App State
 let currentUser = null;
 let isGuestMode = false;
-let currentCollection = localStorage.getItem("user_collection") || "women";
+let currentCollection = localStorage.getItem("app_collection") || "women";
 let wardrobeItems = [];
-let capturedBase64 = null;
-let editingItemId = null;
-let isFormEditedByUser = false;
-let selectedCategoryChip = "All";
+let favouriteOutfits = [];
+let outfitHistory = [];
+let dailyPlanner = {};
+let notifications = [];
+let userProfile = {};
+let currentGeneratedOutfit = null;
+let liveWeatherData = null;
+let activeDayPart = "Afternoon";
+let capturedScanBase64 = null;
+let selectedCategoryFilter = "All";
 
-// Dismiss Splash Screen Safely
-function hideSplash() {
-  const splash = document.getElementById("splash-screen");
-  if (splash) {
-    splash.classList.add("hidden");
-    splash.style.display = "none";
-    splash.style.pointerEvents = "none";
+// --- NAVIGATION & ROUTING ---
+window.navigateTo = function(viewId, btnElement = null) {
+  document.querySelectorAll(".app-view").forEach(v => v.classList.remove("active"));
+  document.querySelectorAll(".drawer-link").forEach(l => l.classList.remove("active"));
+  document.querySelectorAll(".bottom-nav .nav-item").forEach(n => n.classList.remove("active"));
+
+  const target = document.getElementById(viewId);
+  if (target) {
+    target.classList.add("active");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
-}
 
-// Global Actions attached directly to window for instant access
+  const drawerBtn = document.querySelector(`.drawer-link[data-view="${viewId}"]`);
+  if (drawerBtn) drawerBtn.classList.add("active");
+
+  const bottomBtn = document.querySelector(`.bottom-nav .nav-item[data-view="${viewId}"]`);
+  if (bottomBtn) bottomBtn.classList.add("active");
+
+  window.toggleDrawer(false);
+
+  // View-specific data rendering
+  if (viewId === "view-dashboard") renderDashboardStats();
+  if (viewId === "view-wardrobe") renderWardrobeGrid();
+  if (viewId === "view-favourites") renderFavourites();
+  if (viewId === "view-history") renderHistory();
+  if (viewId === "view-notifications") renderNotifications();
+  if (viewId === "view-daily-planner") window.loadDailyPlanForDate();
+  if (viewId === "view-weekly-planner") renderWeeklyCalendar();
+  if (viewId === "view-analytics") renderAnalytics();
+};
+
+window.toggleDrawer = function(open) {
+  const drawer = document.getElementById("nav-drawer");
+  const overlay = document.getElementById("drawer-overlay");
+  if (open) {
+    drawer.classList.add("active");
+    overlay.classList.add("active");
+  } else {
+    drawer.classList.remove("active");
+    overlay.classList.remove("active");
+  }
+};
+
+// --- AUTHENTICATION & GUEST MODE ---
 window.enableGuestMode = function() {
   isGuestMode = true;
-  hideSplash();
-  const modal = document.getElementById("auth-modal");
-  if (modal) modal.classList.remove("active");
-  const name = document.getElementById("user-display-name");
-  if (name) name.innerText = "Guest User (Demo)";
-  const email = document.getElementById("user-display-email");
-  if (email) email.innerText = "Saved locally on this device";
-  loadWardrobe();
+  document.getElementById("auth-modal").classList.remove("active");
+  const splash = document.getElementById("splash-screen");
+  if (splash) splash.style.display = "none";
+
+  document.getElementById("drawer-user-tier").innerText = "Guest Mode";
+  document.getElementById("drawer-user-name").innerText = "Guest User";
+  document.getElementById("drawer-user-email").innerText = "Local Storage Mode";
+  document.getElementById("header-avatar").innerText = "G";
+  document.getElementById("dashboard-user-name").innerText = "Guest Stylist";
+
+  loadAllUserData();
 };
 
 window.handleGoogleLogin = async function() {
   if (!auth) {
-    alert("Firebase Authentication is not ready. Please use Guest Demo Mode.");
+    window.enableGuestMode();
     return;
   }
   try {
@@ -107,24 +152,10 @@ window.handleGoogleLogin = async function() {
       currentUser = res.user;
       isGuestMode = false;
       document.getElementById("auth-modal").classList.remove("active");
-      await loadWardrobe();
+      await loadAllUserData();
     }
   } catch (err) {
-    console.error("Popup login error:", err);
-    if (err.code === "auth/popup-blocked" || err.code === "auth/popup-closed-by-user") {
-      try {
-        await signInWithRedirect(auth, googleProvider);
-        return;
-      } catch (redirectErr) {
-        console.error("Redirect login error:", redirectErr);
-      }
-    }
-    
-    let msg = err.message;
-    if (err.code === "auth/unauthorized-domain") {
-      msg = "Your website domain is not authorized in Firebase yet.\n\nGo to Firebase Console -> Authentication -> Settings -> Authorized domains -> Add your github.io domain.\n\nIn the meantime, click 'Or Enter Guest Demo Mode' to use everything!";
-    }
-    alert("Google Sign-In note:\n" + msg);
+    alert("Google Sign-In note: " + err.message + "\n\nTip: You can use 'Enter Guest Demo Mode' to access all features immediately!");
   }
 };
 
@@ -132,181 +163,184 @@ window.handleSignOut = async function() {
   if (auth) {
     try { await signOut(auth); } catch(e){}
   }
-  localStorage.removeItem("demo_wardrobe");
-  window.location.reload();
+  currentUser = null;
+  isGuestMode = false;
+  document.getElementById("auth-modal").classList.add("active");
 };
 
-window.switchView = function(viewName, btnElem) {
-  document.querySelectorAll(".app-view").forEach(v => v.classList.remove("active"));
-  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
-  const view = document.getElementById(`view-${viewName}`);
-  if (view) view.classList.add("active");
-  if (btnElem) btnElem.classList.add("active");
-};
-
-window.openUploadModal = function(existingItem = null) {
-  const modal = document.getElementById("upload-modal");
-  const form = document.getElementById("clothing-form");
-  const title = document.getElementById("modal-title");
-  const saveBtn = document.getElementById("save-garment-btn");
-  const previewImg = document.getElementById("preview-img");
-  const previewWrapper = document.getElementById("preview-wrapper");
-  const pickerPrompt = document.getElementById("picker-prompt");
-  const aiNotice = document.getElementById("ai-result-notice");
-
-  aiNotice.classList.add("hidden");
-  document.getElementById("ai-status-banner").classList.add("hidden");
-  form.reset();
-  isFormEditedByUser = false;
-
-  if (existingItem) {
-    editingItemId = existingItem.id;
-    title.innerText = "Edit Garment";
-    saveBtn.innerText = "Save Changes";
-
-    document.getElementById("editing-item-id").value = existingItem.id;
-    document.getElementById("item-name").value = existingItem.name || "";
-    document.getElementById("item-category").value = existingItem.category || "Tops";
-    document.getElementById("item-color").value = existingItem.primaryColor || "Black";
-    document.getElementById("item-secondary-color").value = existingItem.secondaryColor || "None";
-    document.getElementById("item-pattern").value = existingItem.pattern || "Plain";
-    document.getElementById("item-sleeve").value = existingItem.sleeve || "Not Applicable";
-    document.getElementById("item-size").value = existingItem.size || "M";
-    document.getElementById("item-brand").value = existingItem.brand || "";
-    document.getElementById("item-season").value = existingItem.season || "All-Season";
-    document.getElementById("item-occasion").value = existingItem.occasion || "Daily wear";
-    document.getElementById("item-tags").value = Array.isArray(existingItem.tags) ? existingItem.tags.join(", ") : (existingItem.tags || "");
-    document.getElementById("item-description").value = existingItem.description || "";
-    document.getElementById("item-notes").value = existingItem.notes || "";
-
-    capturedBase64 = existingItem.imageUrl;
-    previewImg.src = existingItem.imageUrl;
-    previewWrapper.classList.remove("hidden");
-    pickerPrompt.classList.add("hidden");
+// --- DATA ACCESS LAYER ---
+async function loadAllUserData() {
+  if (isGuestMode || !currentUser || !db) {
+    wardrobeItems = JSON.parse(localStorage.getItem("demo_wardrobe") || "[]");
+    favouriteOutfits = JSON.parse(localStorage.getItem("demo_favs") || "[]");
+    outfitHistory = JSON.parse(localStorage.getItem("demo_history") || "[]");
+    dailyPlanner = JSON.parse(localStorage.getItem("demo_planner") || "{}");
+    notifications = JSON.parse(localStorage.getItem("demo_notifs") || "[]");
+    userProfile = JSON.parse(localStorage.getItem("demo_profile") || "{}");
   } else {
-    editingItemId = null;
-    title.innerText = "Add Garment";
-    saveBtn.innerText = "Save to Wardrobe";
+    try {
+      const profDoc = await getDoc(doc(db, "users", currentUser.uid, "meta", "profile"));
+      userProfile = profDoc.exists() ? profDoc.data() : { name: currentUser.displayName, email: currentUser.email };
 
-    document.getElementById("editing-item-id").value = "";
-    capturedBase64 = null;
-    previewImg.src = "";
-    previewWrapper.classList.add("hidden");
-    pickerPrompt.classList.remove("hidden");
-  }
+      const wSnap = await getDocs(query(collection(db, "users", currentUser.uid, "wardrobe"), orderBy("createdAt", "desc")));
+      wardrobeItems = wSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-  modal.classList.add("active");
-};
+      const fSnap = await getDocs(collection(db, "users", currentUser.uid, "favourites"));
+      favouriteOutfits = fSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-window.closeUploadModal = function() {
-  document.getElementById("upload-modal").classList.remove("active");
-  document.getElementById("preview-wrapper").classList.add("hidden");
-  document.getElementById("preview-img").src = "";
-  document.getElementById("picker-prompt").classList.remove("hidden");
-  document.getElementById("clothing-form").reset();
-  document.getElementById("ai-status-banner").classList.add("hidden");
-  document.getElementById("ai-result-notice").classList.add("hidden");
-  capturedBase64 = null;
-  editingItemId = null;
-  isFormEditedByUser = false;
-};
+      const hSnap = await getDocs(query(collection(db, "users", currentUser.uid, "history"), orderBy("timestamp", "desc")));
+      outfitHistory = hSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-window.deleteItem = async function(id) {
-  const target = wardrobeItems.find(i => i.id === id);
-  const name = target ? target.name : "this garment";
-  if (!confirm(`Are you sure you want to delete "${name}" from your wardrobe?`)) return;
-
-  wardrobeItems = wardrobeItems.filter(i => i.id !== id);
-  if (currentUser && !isGuestMode && db) {
-    try { await deleteDoc(doc(db, "users", currentUser.uid, "wardrobe", id)); } catch(e){}
-  }
-  localStorage.setItem("demo_wardrobe", JSON.stringify(wardrobeItems));
-  applyFilters();
-};
-
-window.editItem = function(id) {
-  const item = wardrobeItems.find(i => i.id === id);
-  if (!item) return;
-  window.openUploadModal(item);
-};
-
-window.generateDailyOutfit = function() {
-  const occasion = document.getElementById("stylist-occasion").value;
-  if (wardrobeItems.length === 0) {
-    return alert("Please upload at least 2 garments to your wardrobe first!");
-  }
-
-  const singles = wardrobeItems.filter(i => ["Dresses", "Gowns", "Sarees", "Salwar suits", "Lehengas", "Sherwani"].includes(i.category));
-  const tops = wardrobeItems.filter(i => ["Tops", "T-shirts", "Shirts", "Kurtis", "Kurta", "Sweaters"].includes(i.category));
-  const bottoms = wardrobeItems.filter(i => ["Jeans", "Trousers", "Leggings", "Shorts", "Skirts", "Dhoti"].includes(i.category));
-  const shoes = wardrobeItems.filter(i => ["Shoes", "Sandals", "Sneakers"].includes(i.category));
-
-  let selected = [];
-  let name = "";
-  const isTraditional = ["Wedding", "Festival"].includes(occasion);
-
-  if (isTraditional && singles.length > 0) {
-    selected.push(singles[0]);
-    name = `Traditional ${singles[0].name} Look`;
-  } else if (tops.length > 0 && bottoms.length > 0) {
-    let top = tops[0];
-    let bottom = bottoms.find(b => (COLOR_MATCHES[top.primaryColor] || []).includes(b.primaryColor)) || bottoms[0];
-    selected.push(top, bottom);
-    name = `${top.primaryColor} & ${bottom.primaryColor} Ensemble`;
-  } else if (singles.length > 0) {
-    selected.push(singles[0]);
-    name = `Curated ${singles[0].name}`;
-  } else {
-    selected.push(wardrobeItems[0]);
-    name = `Styled ${wardrobeItems[0].name}`;
-  }
-
-  if (shoes.length > 0) selected.push(shoes[0]);
-
-  document.getElementById("ai-outfit-result").classList.remove("hidden");
-  document.getElementById("ai-outfit-title").innerText = name;
-  document.getElementById("ai-outfit-harmony").innerText = `${selected.map(s => s.primaryColor).join(" + ")} harmonious tones (${selected.map(s => s.pattern || "Solid").join(" & ")})`;
-  document.getElementById("ai-outfit-notes").innerText = `Optimal pairing for ${occasion} prioritizing comfortable fabric coordination.`;
-  document.getElementById("ai-outfit-missing").innerText = shoes.length === 0 ? "Neutral sneakers or brown formal loafers" : "Minimal leather watch or necklace";
-
-  const thumbs = document.getElementById("ai-curated-items");
-  thumbs.innerHTML = "";
-  selected.forEach(item => {
-    const img = document.createElement("img");
-    img.className = "curated-thumbnail";
-    img.src = item.imageUrl;
-    thumbs.appendChild(img);
-  });
-};
-
-window.sendStylistMessage = function() {
-  const inp = document.getElementById("chat-input-field");
-  const msg = inp.value.trim();
-  if (!msg) return;
-
-  inp.value = "";
-  appendChat(msg, "user");
-
-  setTimeout(() => {
-    let reply = "That's a classic choice! Try pairing lighter tops with darker tailored trousers for a sleek, proportionate look.";
-    if (wardrobeItems.length > 0) {
-      const randomItem = wardrobeItems[Math.floor(Math.random() * wardrobeItems.length)];
-      reply = `From your wardrobe, your "${randomItem.name}" (${randomItem.primaryColor}, ${randomItem.pattern || "Plain"}) paired with a neutral accessory would look stunning for this!`;
+      const nSnap = await getDocs(collection(db, "users", currentUser.uid, "notifications"));
+      notifications = nSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch(err) {
+      console.warn("Cloud load fallback to local storage:", err);
+      wardrobeItems = JSON.parse(localStorage.getItem("demo_wardrobe") || "[]");
+      favouriteOutfits = JSON.parse(localStorage.getItem("demo_favs") || "[]");
+      outfitHistory = JSON.parse(localStorage.getItem("demo_history") || "[]");
+      userProfile = JSON.parse(localStorage.getItem("demo_profile") || "{}");
     }
-    appendChat(reply, "model");
-  }, 400);
-};
+  }
 
-function appendChat(text, sender) {
-  const container = document.getElementById("chat-messages");
-  const div = document.createElement("div");
-  div.className = `chat-msg ${sender}`;
-  div.innerText = text;
-  container.appendChild(div);
-  container.scrollTop = container.scrollHeight;
+  updateProfileUI();
+  setupCategorySelectors();
+  renderWardrobeGrid();
+  renderDashboardStats();
+  initLiveWeather();
+  window.navigateTo("view-dashboard");
 }
 
-window.resetFilters = function() {
-  if (document.getElementById("wardrobe-search")) document.getElementById("wardrobe-search").value = "";
-  if (document.getElementById("filter-color")) document.getElementById("filter-color").value = "";
-  if (document.getElementById("filter-season")) document.getElem
+function updateProfileUI() {
+  const name = userProfile.name || (currentUser ? currentUser.displayName : "Fashion Enthusiast");
+  const email = userProfile.email || (currentUser ? currentUser.email : "Local Guest");
+
+  document.getElementById("dashboard-user-name").innerText = name;
+  document.getElementById("drawer-user-name").innerText = name;
+  document.getElementById("drawer-user-email").innerText = email;
+  document.getElementById("profile-name-heading").innerText = name;
+  document.getElementById("profile-email-heading").innerText = email;
+
+  document.getElementById("prof-name").value = name;
+  document.getElementById("prof-email").value = email;
+  document.getElementById("prof-location").value = userProfile.location || "";
+  document.getElementById("prof-language").value = userProfile.language || "English";
+  document.getElementById("prof-fav-colors").value = userProfile.favColors || "";
+  document.getElementById("prof-styles").value = userProfile.styles || "";
+  document.getElementById("prof-bio").value = userProfile.bio || "";
+
+  if (userProfile.photoURL) {
+    document.getElementById("profile-avatar-display").innerHTML = `<img src="${userProfile.photoURL}">`;
+    document.getElementById("header-avatar").innerHTML = `<img src="${userProfile.photoURL}" style="width:100%;height:100%;border-radius:50%;">`;
+  }
+}
+
+window.saveUserProfile = async function(e) {
+  e.preventDefault();
+  userProfile.name = document.getElementById("prof-name").value.trim();
+  userProfile.location = document.getElementById("prof-location").value.trim();
+  userProfile.language = document.getElementById("prof-language").value;
+  userProfile.favColors = document.getElementById("prof-fav-colors").value.trim();
+  userProfile.styles = document.getElementById("prof-styles").value.trim();
+  userProfile.bio = document.getElementById("prof-bio").value.trim();
+
+  if (currentUser && !isGuestMode && db) {
+    try {
+      await setDoc(doc(db, "users", currentUser.uid, "meta", "profile"), userProfile, { merge: true });
+    } catch(err){}
+  }
+  localStorage.setItem("demo_profile", JSON.stringify(userProfile));
+  updateProfileUI();
+  alert("Profile information saved successfully!");
+};
+
+window.handleProfilePhotoUpload = function(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    userProfile.photoURL = e.target.result;
+    localStorage.setItem("demo_profile", JSON.stringify(userProfile));
+    updateProfileUI();
+  };
+  reader.readAsDataURL(file);
+};
+
+// --- WARDROBE & AI RECOGNITION ---
+function setupCategorySelectors() {
+  const cats = FASHION_CATEGORIES[currentCollection] || FASHION_CATEGORIES.women;
+  
+  const pillsBox = document.getElementById("category-pills");
+  pillsBox.innerHTML = "";
+  cats.forEach((cat, idx) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `cat-chip ${idx === 0 ? "active" : ""}`;
+    chip.innerText = cat;
+    chip.onclick = () => {
+      document.querySelectorAll(".cat-chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      selectedCategoryFilter = cat;
+      renderWardrobeGrid();
+    };
+    pillsBox.appendChild(chip);
+  });
+
+  const addCat = document.getElementById("add-category");
+  const deepCat = document.getElementById("deep-filter-cat");
+  addCat.innerHTML = "";
+  deepCat.innerHTML = '<option value="">All Categories</option>';
+  cats.filter(c => c !== "All").forEach(c => {
+    addCat.innerHTML += `<option value="${c}">${c}</option>`;
+    deepCat.innerHTML += `<option value="${c}">${c}</option>`;
+  });
+
+  const primaryColor = document.getElementById("add-primary-color");
+  const secColor = document.getElementById("add-secondary-color");
+  const deepColor = document.getElementById("deep-filter-color");
+  primaryColor.innerHTML = "";
+  secColor.innerHTML = '<option value="None">None</option>';
+  deepColor.innerHTML = '<option value="">All Colours</option>';
+  COLOR_PALETTE.forEach(c => {
+    primaryColor.innerHTML += `<option value="${c}">${c}</option>`;
+    secColor.innerHTML += `<option value="${c}">${c}</option>`;
+    deepColor.innerHTML += `<option value="${c}">${c}</option>`;
+  });
+
+  document.getElementById("collection-badge").innerText = currentCollection.toUpperCase();
+}
+
+window.handleGarmentImageSelected = function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      let w = img.width, h = img.height;
+      const maxDim = 800;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+      }
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      capturedScanBase64 = canvas.toDataURL("image/jpeg", 0.78);
+
+      document.getElementById("scan-preview-img").src = capturedScanBase64;
+      document.getElementById("scan-preview-wrapper").classList.remove("hidden");
+      document.getElementById("scan-picker-prompt").classList.add("hidden");
+
+      runAiVisionRecognition(canvas, capturedScanBase64);
+    };
+    img.src = event.target.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+// Multi-Tier AI Vision Recognition
+async function runAiVisionRecognition(canvas, base64Data) {
+  const banner = document.getElementById("ai-scan-banner");
+  cons

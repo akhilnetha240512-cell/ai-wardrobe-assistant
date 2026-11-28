@@ -74,9 +74,52 @@
           <button id="open-upload-btn" class="btn-accent-round">+ Add Clothes</button>
         </div>
 
+        <!-- Filter & Search Controls -->
         <div class="filter-bar">
-          <input type="text" id="wardrobe-search" placeholder="Search by color, garment name...">
+          <div class="search-row">
+            <input type="text" id="wardrobe-search" placeholder="Search by name, brand, color, tags...">
+          </div>
           <div class="category-scroll" id="category-pills"></div>
+
+          <div class="secondary-filters-row">
+            <select id="filter-color">
+              <option value="">All Colours</option>
+              <option value="Black">Black</option>
+              <option value="White">White</option>
+              <option value="Navy Blue">Navy Blue</option>
+              <option value="Beige">Beige</option>
+              <option value="Light Blue">Light Blue</option>
+              <option value="Red">Red</option>
+              <option value="Maroon">Maroon</option>
+              <option value="Olive Green">Olive Green</option>
+              <option value="Grey">Grey</option>
+              <option value="Yellow">Yellow</option>
+              <option value="Pink">Pink</option>
+              <option value="Brown">Brown</option>
+            </select>
+
+            <select id="filter-season">
+              <option value="">All Seasons</option>
+              <option value="All-Season">All-Season</option>
+              <option value="Summer">Summer</option>
+              <option value="Winter">Winter</option>
+              <option value="Monsoon">Monsoon</option>
+              <option value="Spring">Spring</option>
+            </select>
+
+            <select id="filter-occasion">
+              <option value="">All Occasions</option>
+              <option value="Daily wear">Daily wear</option>
+              <option value="Casual">Casual</option>
+              <option value="Office">Office / Formal</option>
+              <option value="Party">Party</option>
+              <option value="Wedding">Wedding / Traditional</option>
+              <option value="Sports">Sports / Gym</option>
+              <option value="Travel">Travel</option>
+            </select>
+            
+            <button id="clear-filters-btn" class="btn-clear-filters" title="Reset Filters">✕</button>
+          </div>
         </div>
 
         <div class="wardrobe-grid" id="wardrobe-items-container"></div>
@@ -150,7 +193,7 @@
       <section id="view-profile" class="app-view">
         <div class="view-header"><h2 class="serif section-title">Profile & Settings</h2></div>
         <div class="profile-card">
-          <img id="user-avatar-img" class="profile-pic" src="" style="display:none;">
+          <img id="user-avatar-img" class="profile-pic" src="" style="display:none;" alt="Profile Picture">
           <div class="profile-avatar" id="user-avatar-initials">U</div>
           <h3 id="user-display-name">Guest User</h3>
           <p id="user-display-email">Sign in with Google to sync cloud</p>
@@ -185,40 +228,60 @@
     </nav>
   </div>
 
-  <!-- Upload Clothing Modal -->
+  <!-- Clothing Upload & Edit Modal (Full Manual Control) -->
   <div id="upload-modal" class="modal-overlay">
     <div class="modal-sheet">
       <div class="sheet-header">
-        <h3 class="serif">Add Garment</h3>
+        <h3 id="modal-title" class="serif">Add Garment</h3>
         <button id="close-upload-btn" class="btn-close">✕</button>
       </div>
 
+      <!-- Photo Picker & Preview -->
       <div class="image-picker-zone">
-        <img id="preview-img" class="upload-preview hidden" src="" alt="preview">
+        <div id="preview-wrapper" class="preview-wrapper hidden">
+          <img id="preview-img" class="upload-preview" src="" alt="Garment preview">
+          <div class="image-overlay-actions">
+            <button type="button" class="btn-small-badge" id="repick-cam-btn">📷 Change</button>
+            <button type="button" class="btn-small-badge" id="repick-gallery-btn">📁 Gallery</button>
+          </div>
+        </div>
+
         <div id="picker-prompt">
-          <span>Upload or take a photo</span>
+          <span>Upload or take garment photo</span>
           <div class="source-buttons">
-            <button class="btn-secondary" id="trigger-cam-btn">📷 Camera</button>
-            <button class="btn-secondary" id="trigger-file-btn">📁 Gallery</button>
+            <button type="button" class="btn-secondary" id="trigger-cam-btn">📷 Camera</button>
+            <button type="button" class="btn-secondary" id="trigger-file-btn">📁 Gallery</button>
           </div>
         </div>
         <input type="file" id="camera-input" accept="image/*" capture="environment" class="hidden">
         <input type="file" id="gallery-input" accept="image/*" class="hidden">
       </div>
 
+      <!-- AI Recognition Feedback Bar -->
+      <div id="ai-status-banner" class="ai-status-banner hidden">
+        <div class="ai-status-content">
+          <div class="loader-spinner small"></div>
+          <span id="ai-status-text">AI is analyzing garment details...</span>
+        </div>
+      </div>
+      <div id="ai-result-notice" class="ai-result-notice hidden"></div>
+
+      <!-- Complete Editable Form -->
       <form id="clothing-form">
+        <input type="hidden" id="editing-item-id" value="">
+
         <div class="input-group">
-          <label>Garment Name</label>
-          <input type="text" id="item-name" required placeholder="e.g. Navy Blue Linen Shirt">
+          <label for="item-name">Garment Name *</label>
+          <input type="text" id="item-name" required placeholder="e.g. Navy Blue Silk Kurti">
         </div>
 
         <div class="input-row">
           <div class="input-group">
-            <label>Category</label>
+            <label for="item-category">Category *</label>
             <select id="item-category" required></select>
           </div>
           <div class="input-group">
-            <label>Primary Color</label>
+            <label for="item-color">Main Colour *</label>
             <select id="item-color" required>
               <option value="Black">Black</option>
               <option value="White">White</option>
@@ -231,33 +294,122 @@
               <option value="Grey">Grey</option>
               <option value="Yellow">Yellow</option>
               <option value="Pink">Pink</option>
+              <option value="Brown">Brown</option>
+              <option value="Cream">Cream</option>
+              <option value="Gold">Gold</option>
+              <option value="Orange">Orange</option>
+              <option value="Purple">Purple</option>
             </select>
           </div>
         </div>
 
         <div class="input-row">
           <div class="input-group">
-            <label>Style</label>
-            <select id="item-style">
-              <option value="Casual">Casual</option>
-              <option value="Formal">Formal</option>
-              <option value="Ethnic">Ethnic / Traditional</option>
-              <option value="Party">Party</option>
-              <option value="Sportswear">Sportswear</option>
+            <label for="item-secondary-color">Secondary Colour</label>
+            <select id="item-secondary-color">
+              <option value="None">None</option>
+              <option value="White">White</option>
+              <option value="Black">Black</option>
+              <option value="Gold">Gold</option>
+              <option value="Beige">Beige</option>
+              <option value="Cream">Cream</option>
+              <option value="Red">Red</option>
+              <option value="Navy Blue">Navy Blue</option>
+              <option value="Grey">Grey</option>
+              <option value="Pink">Pink</option>
+              <option value="Yellow">Yellow</option>
+              <option value="Silver">Silver</option>
             </select>
           </div>
           <div class="input-group">
-            <label>Season</label>
+            <label for="item-pattern">Pattern</label>
+            <select id="item-pattern">
+              <option value="Plain">Plain / Solid</option>
+              <option value="Striped">Striped</option>
+              <option value="Checked">Checked / Plaid</option>
+              <option value="Printed">Printed / Graphic</option>
+              <option value="Floral">Floral</option>
+              <option value="Embroidered">Embroidered</option>
+              <option value="Textured">Textured</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="input-row">
+          <div class="input-group">
+            <label for="item-sleeve">Sleeve Type</label>
+            <select id="item-sleeve">
+              <option value="Not Applicable">Not Applicable</option>
+              <option value="Sleeveless">Sleeveless</option>
+              <option value="Short Sleeve">Short Sleeve</option>
+              <option value="Three-Quarter">Three-Quarter</option>
+              <option value="Full Sleeve">Full Sleeve</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label for="item-size">Size</label>
+            <select id="item-size">
+              <option value="M">M</option>
+              <option value="XS">XS</option>
+              <option value="S">S</option>
+              <option value="L">L</option>
+              <option value="XL">XL</option>
+              <option value="XXL">XXL</option>
+              <option value="Free Size">Free Size</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="input-row">
+          <div class="input-group">
+            <label for="item-brand">Brand</label>
+            <input type="text" id="item-brand" placeholder="e.g. Zara, FabIndia, H&M">
+          </div>
+          <div class="input-group">
+            <label for="item-season">Season</label>
             <select id="item-season">
               <option value="All-Season">All-Season</option>
               <option value="Summer">Summer</option>
               <option value="Winter">Winter</option>
               <option value="Monsoon">Monsoon</option>
+              <option value="Spring">Spring</option>
             </select>
           </div>
         </div>
 
-        <button type="submit" class="btn-primary full-width">Save to Wardrobe</button>
+        <div class="input-row">
+          <div class="input-group">
+            <label for="item-occasion">Occasion</label>
+            <select id="item-occasion">
+              <option value="Daily wear">Daily wear</option>
+              <option value="Casual">Casual</option>
+              <option value="Office">Office / Formal</option>
+              <option value="Party">Party</option>
+              <option value="Wedding">Wedding / Traditional</option>
+              <option value="Sports">Sports / Gym</option>
+              <option value="Travel">Travel</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label for="item-tags">Tags (Comma-separated)</label>
+            <input type="text" id="item-tags" placeholder="e.g. linen, favorite, cotton">
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="item-description">Description / Style Details</label>
+          <input type="text" id="item-description" placeholder="e.g. Breathable linen fabric with mandarin collar">
+        </div>
+
+        <div class="input-group">
+          <label for="item-notes">Personal Notes</label>
+          <input type="text" id="item-notes" placeholder="e.g. Dry clean only; matches beige trousers">
+        </div>
+
+        <div class="modal-form-actions">
+          <button type="button" id="cancel-form-btn" class="btn-secondary">Cancel</button>
+          <button type="submit" id="save-garment-btn" class="btn-primary">Save to Wardrobe</button>
+        </div>
       </form>
     </div>
   </div>
